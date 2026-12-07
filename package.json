@@ -1,0 +1,31 @@
+{
+  "name": "orderly",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm --parallel --filter \"./services/*\" dev",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "db:migrate": "pnpm --filter \"./services/*\" db:migrate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.2",
+    "@nestjs/common": "12.2.0",
+    "@orderly/contracts": "workspace:*",
+    "@orderly/platform": "workspace:*",
+    "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
+    "amqplib": "2.2.0",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}
