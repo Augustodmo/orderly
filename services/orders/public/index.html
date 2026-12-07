@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Orderly · painel da saga</title>
+<meta name="description" content="Pedidos da Torrefação Aurora acompanhados evento a evento, serviço a serviço." />
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+<style>
+  @font-face {
+    font-family: Archivo;
+    src: url(/fonts/archivo.woff2) format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Plex Mono";
+    src: url(/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Plex Mono";
+    src: url(/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2");
+    font-weight: 500;
+    font-display: swap;
+  }
+
+  :root {
+    --paper: #f3f4f6;
+    --panel: #ffffff;
+    --ink: #141820;
+    --muted: #5d6675;
+    --faint: #939aa6;
+    --rule: #dde0e5;
+    --orders: #3451b2;
+    --inventory: #1f7a5a;
+    --payments: #b0621a;
+    --fail: #c2352b;
+    --mono: "Plex Mono", ui-monospace, monospace;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 Archivo, system-ui, sans-serif;
+    font-stretch: 100%;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--orders); outline-offset: 2px; }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 22px 32px 18px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--panel);
+  }
+  .brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .brand h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 750;
+    font-stretch: 82%;
+    letter-spacing: -0.01em;
+  }
+  .brand p { margin: 0; color: var(--muted); }
+  .legend { display: flex; gap: 16px; font: 12px var(--mono); color: var(--muted); }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 28px;
+    padding: 28px 32px 48px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 650;
+    font-stretch: 88%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; }
+  aside { display: flex; flex-direction: column; gap: 20px; }
+
+  .product { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
+  .product:first-of-type { border-top: 0; padding-top: 0; }
+  .product .name { font-weight: 550; }
+  .product .price { font: 12px var(--mono); color: var(--muted); }
+  .stepper { grid-row: span 2; display: flex; align-items: center; border: 1px solid var(--rule); border-radius: 6px; height: 32px; align-self: center; }
+  .stepper button { width: 30px; height: 100%; border: 0; background: none; cursor: pointer; color: var(--muted); }
+  .stepper button:hover { color: var(--ink); }
+  .stepper output { min-width: 22px; text-align: center; font: 500 13px var(--mono); }
+
+  fieldset { border: 0; margin: 18px 0 0; padding: 0; }
+  legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+  .card { display: block; position: relative; padding: 9px 12px 9px 36px; border: 1px solid var(--rule); border-radius: 6px; margin-top: 6px; cursor: pointer; }
+  .card input { position: absolute; left: 12px; top: 12px; accent-color: var(--ink); }
+  .card b { font-weight: 600; }
+  .card small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .card:has(input:checked) { border-color: var(--ink); }
+  .card code { font: 11px var(--mono); color: var(--faint); }
+
+  .email { display: block; margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .email input { display: block; width: 100%; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+
+  .submit { margin-top: 16px; width: 100%; height: 42px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
+  .submit:disabled { opacity: 0.45; cursor: not-allowed; }
+  .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  .hint.error { color: var(--fail); }
+
+  .stock-row { padding: 8px 0; border-top: 1px solid var(--rule); }
+  .stock-row:first-of-type { border-top: 0; padding-top: 0; }
+  .stock-row .top { display: flex; flex-direction: column; font-size: 14px; }
+  .stock-row .count { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+  .bar { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--rule); overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; transition: width 300ms; }
+  .bar .free { background: var(--inventory); }
+  .bar .held { background: var(--payments); }
+
+  .orders { display: flex; flex-direction: column; gap: 14px; }
+  .empty { padding: 48px 24px; text-align: center; color: var(--muted); border: 1px dashed var(--rule); border-radius: 8px; }
+
+  .order { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 18px 8px; }
+  .order.fresh { animation: arrive 500ms ease-out; }
+  @keyframes arrive { from { transform: translateY(-6px); opacity: 0; } }
+  .order-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .order-id { font: 500 13px var(--mono); }
+  .order-items { color: var(--muted); font-size: 14px; flex: 1; min-width: 180px; }
+  .order-total { font: 500 13px var(--mono); }
+  .status { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; }
+  .status.pending, .status.stock_reserved { color: var(--muted); }
+  .status.confirmed { color: var(--inventory); }
+  .status.rejected, .status.cancelled { color: var(--fail); }
+
+  .lanes { overflow-x: auto; margin-top: 4px; }
+  .lanes svg { display: block; }
+  .lanes text { font-family: var(--mono); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .order.fresh, .pulse { animation: none; }
+    .bar i { transition: none; }
+  }
+
+  @media (max-width: 900px) {
+    header { padding: 16px; }
+    main { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 20px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Orderly</h1>
+    <p>Pedidos da Torrefação Aurora, evento a evento.</p>
+  </div>
+  <div class="legend">
+    <span style="--c: var(--orders)">pedidos</span>
+    <span style="--c: var(--inventory)">estoque</span>
+    <span style="--c: var(--payments)">pagamentos</span>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <form class="panel" id="order-form">
+      <h2>Novo pedido</h2>
+      <div id="catalog"></div>
+
+      <fieldset>
+        <legend>Cartão</legend>
+        <label class="card"><input type="radio" name="token" value="tok_approved" checked />
+          <b>Aprovado</b> <code>tok_approved</code>
+          <small>Reserva, cobrança e confirmação.</small></label>
+        <label class="card"><input type="radio" name="token" value="tok_declined" />
+          <b>Recusado</b> <code>tok_declined</code>
+          <small>A cobrança falha e o estoque reservado volta para a prateleira.</small></label>
+        <label class="card"><input type="radio" name="token" value="tok_flaky" />
+          <b>Gateway instável</b> <code>tok_flaky</code>
+          <small>Duas falhas, duas novas tentativas, uma cobrança só.</small></label>
+      </fieldset>
+
+      <label class="email">E-mail do cliente
+        <input type="email" name="email" value="cliente@exemplo.com" required />
+      </label>
+
+      <button class="submit" type="submit" disabled>Fazer pedido</button>
+      <p class="hint" id="hint" role="status">O moedor está sem estoque: peça um para ver a rejeição.</p>
+    </form>
+
+    <section class="panel" aria-labelledby="stock-title">
+      <h2 id="stock-title">Estoque</h2>
+      <div id="stock"></div>
+    </section>
+  </aside>
+
+  <section aria-labelledby="orders-title">
+    <h2 id="orders-title">Pedidos recentes</h2>
+    <div class="orders" id="orders" aria-live="polite">
+      <p class="empty">Nenhum pedido ainda. Monte um ao lado e acompanhe a saga aqui.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+  const LANES = [
+    { key: 'orders', label: 'pedidos', color: 'var(--orders)' },
+    { key: 'inventory', label: 'estoque', color: 'var(--inventory)' },
+    { key: 'payments', label: 'pagamentos', color: 'var(--payments)' },
+  ];
+  const FAILURES = new Set(['stock.rejected', 'payment.failed', 'order.cancelled']);
+  const FINAL = new Set(['confirmed', 'rejected', 'cancelled']);
+  const STATUS = {
+    pending: 'aguardando estoque',
+    stock_reserved: 'aguardando pagamento',
+    confirmed: 'confirmado',
+    rejected: 'sem estoque',
+    cancelled: 'cancelado',
+  };
+  const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  const $ = (selector) => document.querySelector(selector);
+  const quantities = new Map();
+  const seen = new Set();
+  let inventoryUrl = null;
+
+  const el = (tag, attrs = {}, ...children) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === 'class') node.className = value;
+      else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value);
+    }
+    node.append(...children);
+    return node;
+  };
+
+  async function json(url, init) {
+    const res = await fetch(url, init);
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error?.details?.join('; ') || body.error?.message || res.statusText);
+    return body;
+  }
+
+  // Catalog and quantities
+
+  function renderCatalog(products) {
+    $('#catalog').replaceChildren(
+      ...products.map((product) => {
+        const output = el('output', {}, String(quantities.get(product.sku) ?? 0));
+        const change = (delta) => {
+          const next = Math.max(0, Math.min(5, (quantities.get(product.sku) ?? 0) + delta));
+          quantities.set(product.sku, next);
+          output.textContent = String(next);
+          $('.submit').disabled = ![...quantities.values()].some(Boolean);
+        };
+        return el(
+          'div',
+          { class: 'product' },
+          el('span', { class: 'name' }, product.name),
+          el(
+            'span',
+            { class: 'stepper' },
+            el('button', { type: 'button', 'aria-label': `Menos ${product.name}`, onclick: () => change(-1) }, '−'),
+            output,
+            el('button', { type: 'button', 'aria-label': `Mais ${product.name}`, onclick: () => change(1) }, '+'),
+          ),
+          el('span', { class: 'price' }, `${product.sku} · ${brl.format(product.priceCents / 100)}`),
+        );
+      }),
+    );
+  }
+
+  $('#order-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const items = [...quantities].filter(([, quantity]) => quantity > 0).map(([sku, quantity]) => ({ sku, quantity }));
+    const hint = $('#hint');
+    $('.submit').disabled = true;
+    try {
+      await json('/orders', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({ customerEmail: form.get('email'), paymentToken: form.get('token'), items }),
+      });
+      hint.className = 'hint';
+      hint.textContent = 'Pedido aceito. A saga segue sozinha a partir daqui.';
+      refresh();
+    } catch (error) {
+      hint.className = 'hint error';
+      hint.textContent = error.message;
+    } finally {
+      $('.submit').disabled = false;
+    }
+  });
+
+  // Stock
+
+  async function refreshStock() {
+    if (!inventoryUrl) return;
+    try {
+      const products = await json(`${inventoryUrl}/products`);
+      $('#stock').replaceChildren(
+        ...products.map((product) => {
+          const total = Math.max(product.onHand, 1);
+          return el(
+            'div',
+            { class: 'stock-row' },
+            el(
+              'div',
+              { class: 'top' },
+              el('span', {}, product.name),
+              el('span', { class: 'count' }, `${product.available} livres · ${product.reserved} reservados`),
+            ),
+            el(
+              'div',
+              { class: 'bar', role: 'img', 'aria-label': `${product.available} de ${product.onHand} livres` },
+              el('i', { class: 'free', style: `width:${(product.available / total) * 100}%` }),
+              el('i', { class: 'held', style: `width:${(product.reserved / total) * 100}%` }),
+            ),
+          );
+        }),
+      );
+    } catch {
+      $('#stock').replaceChildren(el('p', { class: 'hint' }, 'O serviço de estoque não respondeu.'));
+    }
+  }
+
+  // Orders as swimlanes: one lane per service, one step per event, in the order they happened.
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs = {}, text) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  function lanes(order) {
+    const LEFT = 92, STEP = 128, LANE = 30, TOP = 22;
+    const events = order.timeline;
+    const width = LEFT + Math.max(events.length, 4) * STEP;
+    const height = TOP + LANE * LANES.length + 4;
+    const start = events.length ? Date.parse(events[0].occurredAt) : 0;
+    const root = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img' });
+    root.setAttribute(
+      'aria-label',
+      events.map((event) => `${event.source}: ${event.type}`).join(', ') || 'sem eventos',
+    );
+
+    LANES.forEach((lane, index) => {
+      const y = TOP + index * LANE + LANE / 2;
+      root.append(
+        svg('line', { x1: LEFT - 8, x2: width, y1: y, y2: y, stroke: 'var(--rule)', 'stroke-dasharray': '2 4' }),
+        svg('text', { x: 0, y: y + 4, 'font-size': 11, fill: 'var(--muted)' }, lane.label),
+      );
+    });
+
+    const point = (event, index) => ({
+      x: LEFT + 18 + index * STEP,
+      y: TOP + LANES.findIndex((lane) => lane.key === event.source) * LANE + LANE / 2,
+    });
+
+    const laneOf = (event) => LANES.find((item) => item.key === event.source) ?? LANES[0];
+    const alarming = (event) => FAILURES.has(event.type) || event.type === 'stock.released';
+
+    // Connectors first, so that dots and labels sit on top of them.
+    events.forEach((event, index) => {
+      if (index === 0) return;
+      const { x, y } = point(event, index);
+      const prev = point(events[index - 1], index - 1);
+      const mid = (prev.x + x) / 2;
+      const compensation = event.type === 'stock.released';
+      root.append(
+        svg('path', {
+          d: `M${prev.x} ${prev.y} C${mid} ${prev.y} ${mid} ${y} ${x} ${y}`,
+          fill: 'none',
+          stroke: compensation ? 'var(--fail)' : 'var(--faint)',
+          'stroke-width': 1.25,
+          'stroke-dasharray': compensation ? '4 3' : '',
+        }),
+      );
+    });
+
+    events.forEach((event, index) => {
+      const { x, y } = point(event, index);
+      const failed = FAILURES.has(event.type);
+      const color = alarming(event) ? 'var(--fail)' : laneOf(event).color;
+
+      const dot = svg('circle', { cx: x, cy: y, r: 5, fill: failed ? 'var(--panel)' : color, stroke: color, 'stroke-width': 2 });
+      if (index === events.length - 1 && !FINAL.has(order.status)) dot.classList.add('pulse');
+
+      const offset = Date.parse(event.occurredAt) - start;
+      const elapsed = offset < 1000 ? `+${offset} ms` : `+${(offset / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
+      root.append(
+        dot,
+        svg('text', { x: x + 9, y: y - 6, 'font-size': 10.5, fill: alarming(event) ? 'var(--fail)' : 'var(--ink)' }, event.type),
+        svg('text', { x: x + 9, y: y + 12, 'font-size': 9.5, fill: 'var(--faint)' }, index === 0 ? clock.format(start) : elapsed),
+      );
+    });
+
+    return root;
+  }
+
+  function renderOrders(orders) {
+    if (!orders.length) return;
+    $('#orders').replaceChildren(
+      ...orders.map((order) => {
+        const fresh = !seen.has(order.id);
+        seen.add(order.id);
+        const items = order.items.map((item) => `${item.quantity}× ${item.name}`).join(', ');
+        return el(
+          'article',
+          { class: `order${fresh ? ' fresh' : ''}` },
+          el(
+            'div',
+            { class: 'order-head' },
+            el('span', { class: 'order-id', title: order.id }, order.id.slice(0, 8)),
+            el('span', { class: `status ${order.status}` }, STATUS[order.status] ?? order.status),
+            el('span', { class: 'order-items' }, items),
+            el('span', { class: 'order-total' }, brl.format(order.totalCents / 100)),
+          ),
+          el('div', { class: 'lanes' }, lanes(order)),
+        );
+      }),
+    );
+  }
+
+  let timer;
+  async function refresh() {
+    clearTimeout(timer);
+    let busy = false;
+    try {
+      const orders = await json('/dashboard/orders?limit=8');
+      renderOrders(orders);
+      busy = orders.some((order) => !FINAL.has(order.status));
+      await refreshStock();
+    } finally {
+      timer = setTimeout(refresh, busy ? 500 : 3000);
+    }
+  }
+
+  (async () => {
+    const [catalog, config] = await Promise.all([json('/catalog'), json('/dashboard/config')]);
+    inventoryUrl = config.inventoryUrl;
+    renderCatalog(catalog);
+    refresh();
+  })();
+</script>
+</body>
+</html>
