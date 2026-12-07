@@ -1,0 +1,101 @@
+name: orderly
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    rabbitmq: { condition: service_healthy }
+    jaeger: { condition: service_started }
+
+x-env: &env
+  RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orderly
+      POSTGRES_PASSWORD: orderly
+      POSTGRES_DB: postgres
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orderly"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  jaeger:
+    image: jaegertracing/jaeger:2.11.0
+    ports: ["16686:16686", "4318:4318"]
+
+  migrate-orders:
+    build: { context: ., args: { SERVICE: orders } }
+    command: ["node", "dist/migrate.js"]
+    environment: { DATABASE_URL: postgres://orderly:orderly@postgres:5432/orderly_orders }
+    depends_on: { postgres: { condition: service_healthy } }
+
+  migrate-inventory:
+    build: { context: ., args: { SERVICE: inventory } }
+    command: ["node", "dist/migrate.js"]
+    environment: { DATABASE_URL: postgres://orderly:orderly@postgres:5432/orderly_inventory }
+    depends_on: { postgres: { condition: service_healthy } }
+
+  migrate-payments:
+    build: { context: ., args: { SERVICE: payments } }
+    command: ["node", "dist/migrate.js"]
+    environment: { DATABASE_URL: postgres://orderly:orderly@postgres:5432/orderly_payments }
+    depends_on: { postgres: { condition: service_healthy } }
+
+  orders:
+    <<: *service
+    build: { context: ., args: { SERVICE: orders } }
+    ports: ["3001:3001"]
+    environment:
+      <<: *env
+      PORT: 3001
+      DATABASE_URL: postgres://orderly:orderly@postgres:5432/orderly_orders
+      INVENTORY_PUBLIC_URL: http://localhost:3002
+    depends_on:
+      migrate-orders: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+
+  inventory:
+    <<: *service
+    build: { context: ., args: { SERVICE: inventory } }
+    ports: ["3002:3002"]
+    environment:
+      <<: *env
+      PORT: 3002
+      DATABASE_URL: postgres://orderly:orderly@postgres:5432/orderly_inventory
+      DASHBOARD_ORIGIN: http://localhost:3001
+    depends_on:
+      migrate-inventory: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+
+  payments:
+    <<: *service
+    build: { context: ., args: { SERVICE: payments } }
+    ports: ["3003:3003"]
+    environment:
+      <<: *env
+      PORT: 3003
+      DATABASE_URL: postgres://orderly:orderly@postgres:5432/orderly_payments
+      GATEWAY_LATENCY_MS: 120
+    depends_on:
+      migrate-payments: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+
+volumes:
+  pgdata:
